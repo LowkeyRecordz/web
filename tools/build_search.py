@@ -33,6 +33,29 @@ def inline(s):
 
 CSS='''*{box-sizing:border-box}body{margin:0;background:#0b0b0c;color:#efede7;font:17px/1.95 Pretendard,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}header,main,footer{max-width:880px;margin:auto;padding:28px 32px}header{display:flex;justify-content:space-between;gap:20px;font-size:13px}a{color:inherit;text-underline-offset:5px}h1{font-size:clamp(32px,5vw,60px);line-height:1.2;letter-spacing:-.045em;margin:50px 0 26px}h2{font-size:26px;line-height:1.5;margin:70px 0 28px}p{margin:0 0 28px;overflow-wrap:anywhere}article{background:#efeee7;color:#252525;padding:clamp(25px,6vw,70px);margin-top:36px}figure{margin:40px 0}img{display:block;max-width:100%;height:auto;margin:auto}.cover{max-height:640px;object-fit:contain}.muted,time{opacity:.66;font-size:.85em}.actions{display:flex;gap:18px;flex-wrap:wrap}.button{padding:9px 20px;border:1px solid #666;border-radius:30px;text-decoration:none}.entry{border-top:1px solid #333;padding:25px 0}.entry h2{margin:0 0 10px}hr{border:0;border-top:1px solid #ccc;margin:45px 0}footer{font-size:12px;color:#aaa}@media(max-width:600px){header,main,footer{padding:22px}article{padding:25px;font-size:16px}}'''
 
+
+ROUTES=['artist','artist/karacin','artist/nikejean','artist/semi','notice','news','journal','store','game','admin']
+def build_routes(index,output,base):
+    """The same bilingual application at real 200-response paths; shared media once."""
+    prefix=urlsplit(base).path.rstrip('/')
+    def extract(m):
+        media,ext,payload=m.groups();raw=base64.b64decode(payload)
+        name=hashlib.sha256(raw).hexdigest()[:24]+'.'+ext
+        folder=output/'assets'/'lk-restored';folder.mkdir(parents=True,exist_ok=True)
+        (folder/name).write_bytes(raw)
+        return prefix+'/assets/lk-restored/'+name
+    slim=re.sub(r'data:(image|video)/(png|jpeg|webp|mp4);base64,([A-Za-z0-9+/=]+)',extract,index)
+    (output/'index.html').write_text(slim)
+    labels={'artist':'ARTIST','artist/karacin':'Karacin Jr.','artist/nikejean':'Nike Jean','artist/semi':'Semi','notice':'NOTICE','news':'NEWS','journal':'JOURNAL','store':'STORE','game':'HIDDEN FREQUENCY','admin':'ADMIN'}
+    for route in ROUTES:
+        page=slim.replace('<title>LOWKEY RECORDZ | 로우키레코즈</title>','<title>'+labels[route]+' | LOWKEY RECORDZ</title>')
+        page=page.replace('<link rel="canonical" href="https://lowkeyrecordz.github.io/web/">','<link rel="canonical" href="'+base+route+'/">')
+        if route=='admin':page=page.replace('name="robots" content="index,follow"','name="robots" content="noindex,nofollow"')
+        dest=output/route/'index.html';dest.parent.mkdir(parents=True,exist_ok=True);dest.write_text(page)
+    # Old path-shaped post links migrate to query IDs. Unknown URLs remain honest 404s.
+    recovery=r"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>페이지를 찾을 수 없습니다 · LOWKEY RECORDZ</title></head><body style="background:#111;color:#eee;font:16px/1.7 sans-serif;padding:10vh 8vw"><h1>페이지를 찾을 수 없습니다.</h1><p>Page not found.</p><a style="color:inherit" href="/web/">LOWKEY RECORDZ 홈으로</a><script>(function(){const u=new URL(location.href);const m=u.pathname.match(/^\/web\/(notice|news|journal|store)\/([^/]+)\/?$/);const g=u.pathname.match(/^\/web\/game\/(.+?)\/?$/);if(m){u.pathname='/web/'+m[1]+'/';u.searchParams.set('id',decodeURIComponent(m[2]));location.replace(u.href);}else if(g){u.pathname='/web/game/';u.searchParams.set('scene',g[1]);location.replace(u.href);}})();</script></body></html>"""
+    (output/'404.html').write_text(recovery)
+
 def build(source, output, base):
     source=Path(source).resolve(); output=Path(output).resolve();base=base.rstrip('/')+'/'
     if output==source or source in output.parents: # allow standard _site child, exclude it explicitly
@@ -51,6 +74,7 @@ def build(source, output, base):
         if not p.is_file() or p.is_symlink() or output in p.parents: continue
         rel=p.relative_to(source)
         if any(x.startswith('.') or x in excluded for x in rel.parts): continue
+        if rel.name=='index.html' and rel.parts[0] in {r.split('/')[0] for r in ROUTES}: continue
         if p.suffix.lower() not in extensions and rel.as_posix() not in ('posts.json','CNAME'): continue
         if p.name.lower().startswith(('readme','install','chat-proxy-worker')) or p.name in ('package.json','package-lock.json','tsconfig.json','wrangler.json','wrangler.jsonc'):continue
         target=output/rel;target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(p,target)
@@ -102,7 +126,7 @@ def build(source, output, base):
                 video=(n.get('presentation') or {}).get('video')
                 if video and safe_url(video,base):chunks.append('<p><a href="'+E(safe_url(video,base))+'">'+('영상 보기' if lang=='ko' else 'Watch video')+'</a></p>')
                 desc=plain(body)[:170];cover=asset(n.get('cover') or (images[0] if images else ''))
-                reader=base+'?lang='+lang+'#/'+kind+'/'+quote(id)
+                reader=base+kind+'/?id='+quote(id)+'&lang='+lang
                 notice=''
                 if lang=='en' and (en.get('sourceBody')!=n.get('body') or en.get('sourceTitle')!=n.get('title')):notice='<p class="muted">The Korean edition has been updated. The English revision is pending.</p>'
                 schema={'@context':'https://schema.org','@type':'Article','headline':title,'description':desc,'inLanguage':lang,'mainEntityOfPage':base+paths[lang],'author':{'@type':'Organization','name':'LOWKEY RECORDZ','url':base},'publisher':{'@type':'Organization','name':'LOWKEY RECORDZ','url':base}}
@@ -122,8 +146,9 @@ def build(source, output, base):
         desc='카라신 주니어와 나이키 진의 음악 세계를 탐험하는 Windows XP 스타일의 웹아트. 바탕화면의 아이콘을 열고 게임과 숨겨진 이야기를 만나보세요.' if lang=='ko' else 'Explore the musical worlds of Karacin Jr. and Nike Jean in a Windows XP-inspired web artwork. Open desktop icons to discover games and hidden stories.'
         page('search/'+lang+'/room/',title,desc,'<h1>'+title+'</h1><p>'+desc+'</p><p><a class="button" href="'+base+'?lang='+lang+'#/game">'+('입장하기' if lang=='ko' else 'Enter the room')+'</a></p>',lang,{'ko':'search/ko/room/','en':'search/en/room/','x-default':'search/ko/room/'})
     ns='http://www.sitemaps.org/schemas/sitemap/0.9';ET.register_namespace('',ns);root=ET.Element('{'+ns+'}urlset')
-    for url in [base]+urls: ET.SubElement(ET.SubElement(root,'{'+ns+'}url'),'{'+ns+'}loc').text=url
+    for url in [base]+[base+p+'/' for p in ROUTES if p!='admin']+urls: ET.SubElement(ET.SubElement(root,'{'+ns+'}url'),'{'+ns+'}loc').text=url
     ET.ElementTree(root).write(output/'sitemap.xml',encoding='utf-8',xml_declaration=True)
+    build_routes(index,output,base)
     (output/'.nojekyll').touch()
     # robots.txt belongs to the origin root; /web/robots.txt would not govern this site.
     print('Built',len(urls),'search pages; sitemap:',base+'sitemap.xml')

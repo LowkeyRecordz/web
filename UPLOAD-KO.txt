@@ -1,0 +1,49 @@
+LOWKEY 한/영 복구 + # 없는 주소 / 2026-10-06
+
+[업로드]
+1. ZIP 압축을 풀고 안의 파일과 폴더를 기존 LowkeyRecordz/web 저장소 최상위에 업로드합니다.
+   이 폴더를 통째로 한 단계 아래 넣지 마세요. 기존 index.html과 같은 위치입니다.
+2. 같은 이름은 교체합니다. index.html뿐 아니라 tools/build_search.py도 반드시 교체하세요.
+   artist, notice, news, journal, store, game, admin, assets, search 폴더도 함께 올립니다.
+3. 기존 posts.json, 구글 인증 HTML, 별도로 올린 사진/영상, .github 폴더는 지우지 마세요.
+   이 ZIP에는 posts.json과 API 키/토큰이 없습니다.
+4. 기존 Actions → LOWKEY Pages + Search 작업이 초록색으로 끝나면 Ctrl+Shift+R로 새로고침합니다.
+   확인한 현재 워크플로는 tools/build_search.py를 실행하므로 워크플로 자체를 바꿀 필요가 없습니다.
+
+[확인 주소]
+홈: https://lowkeyrecordz.github.io/web/
+저널 한글: https://lowkeyrecordz.github.io/web/journal/?lang=ko
+저널 영어: https://lowkeyrecordz.github.io/web/journal/?lang=en
+첫 매거진 영어: https://lowkeyrecordz.github.io/web/journal/?id=journal-muavgh1obrko&lang=en
+비밀의 방 영어: https://lowkeyrecordz.github.io/web/game/?lang=en
+관리자: https://lowkeyrecordz.github.io/web/admin/
+사이트맵: https://lowkeyrecordz.github.io/web/sitemap.xml
+
+[복구/수정]
+- KOR/ENG 버튼, 선택 언어 유지, 첫 매거진 영문 원고 복구.
+- 영어 비밀의 방, 게임 안내, 숨겨진 글, 메신저 영어 지침 복구.
+- 메신저 요청에 language 값을 추가. 기존 워커 주소와 캐릭터 설정 유지.
+- 관리자 영어 제목/본문/미리보기/검토 상태 복구. 저장 시 다른 번역 필드도 보존.
+- 공지/뉴스 상세에서도 입력된 영어 번역이 보이도록 기존 분기 오류 수정.
+- 게시물 링크 복사에 글 ID와 언어 포함. 비밀의 방에서 나올 때 이전 글 ID 유지.
+- 기존 #/ 주소도 새 주소로 연결. 과거 글 경로는 ?id=, 게임 경로는 ?scene=으로 연결.
+- 나이키 진 영문 소개 she/her 유지.
+- 매거진 확대, 지면 클릭 넘기기, 사진/서식 작성, 한국어 게임 등 이전 코드 유지.
+- 검색용 본문 페이지, Organization/Article 정보, 언어별 링크와 사이트맵 유지.
+- 실제 하위 폴더 페이지를 생성하므로 목록 및 아티스트 주소를 직접 열 수 있음.
+- 사진/영상의 내용은 동일. 하위 페이지들의 중복 미디어는 assets/lk-restored에서 공유.
+
+[주의할 점]
+- 새 글이 자동 번역되지는 않습니다. 영어 원고가 없는 글은 안내와 함께 한국어 원문을 보여줍니다.
+- 잘못된 버전에서 이미 수정·게시하여 삭제된 번역은 별도 백업/깃 이력에서 복구해야 합니다.
+- 이 작업은 게시물 원본인 posts.json을 수정하지 않습니다.
+- 실제 GitHub 배포, Google 색인, 실제 AI 응답은 사용자 환경에서 확인해야 합니다.
+- 개별 하위 폴더의 index.html을 따로 수정하지 마세요. 루트 index.html을 기준으로 배포 시 다시 생성됩니다.
+
+[검증]
+로컬 브라우저에서 한/영 전환, 첫 매거진 영어 본문, 확대 및 지면 클릭,
+공지/뉴스 영어 상세, 기존 해시 링크 전환, 한/영 비밀의 방 진입을 확인했습니다.
+외부 계정에 접속하지 않는 모의 로그인으로 관리자 번역란과 수정 저장을 시험했고,
+IndexedDB에 영어 및 다른 언어 데이터가 보존되는 것을 확인했습니다.
+빌드 후 사이트맵 31개 주소와 공유 이미지/영상 파일 경로를 검사했습니다.
+실제 사이트에 자동 배포하지는 않았습니다.
