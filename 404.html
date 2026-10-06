@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>LOWKEY RECORDZ</title>
+<script>
+(function(){
+  var BASE='/web/';
+  var path=location.pathname;
+  if(path==='/web' || path===BASE){location.replace(BASE+location.search);return;}
+  try{sessionStorage.setItem('lowkey_spa_path',path+location.search+location.hash);}catch(e){}
+  location.replace(BASE);
+})();
+</script>
+</head>
+<body></body>
+</html>
