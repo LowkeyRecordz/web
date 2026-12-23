@@ -35,7 +35,35 @@ CSS='''*{box-sizing:border-box}body{margin:0;background:#0b0b0c;color:#efede7;fo
 
 
 ROUTES=['artist','artist/karacin','artist/nikejean','artist/semi','notice','news','journal','store','game','admin']
-def build_routes(index,output,base):
+# schema.org MusicGroup also covers solo musicians. Facts come from the public artist pages only; no personal data.
+ARTISTS={
+ 'artist/karacin':{'name':'Karacin Jr.','alternateName':['카라신 주니어','Karacin jr.'],'genre':['Trap Soul','R&B'],'credit':'카라신 주니어'},
+ 'artist/nikejean':{'name':'Nike Jean','alternateName':['나이키 진','Na0H','나오'],'genre':['Trap','R&B','Pop'],'credit':'나오'},
+ 'artist/semi':{'name':'Semi','alternateName':['세미'],'genre':['Alternative Pop'],'credit':'세미'},
+}
+def set_meta(page,attr,key,value):
+    page,n=re.subn(r'(<meta '+attr+'="'+re.escape(key)+r'" content=")[^"]*(">)',lambda m:m[1]+E(value)+m[2],page,count=1)
+    if n!=1: raise ValueError('Missing meta '+key)
+    return page
+def artist_schema(route,page,news,base):
+    """MusicGroup with releases named in NEWS titles. Post dates are not always release dates, so they are left out."""
+    a=ARTISTS[route];me=base+route+'/#artist';origin='{0.scheme}://{0.netloc}'.format(urlsplit(base))
+    view=page.partition('id="view-'+route.replace('/','-')+'"')[2].partition('</section>')[0]
+    schema={'@context':'https://schema.org','@type':'MusicGroup','@id':me,'name':a['name'],'alternateName':a['alternateName'],'url':base+route+'/','genre':a['genre']}
+    photo=re.search(r'class="artist-photo"><img src="(/[^"]+)"',view)
+    if photo: schema['image']=origin+photo[1]
+    social=re.search(r'class="artist-socials">(.*)',view,re.S)
+    links=re.findall(r'<a href="(https://[^"]+)"',social[1]) if social else []
+    if links: schema['sameAs']=links
+    for n in news:
+        m=re.match(r"(.+?), (EP )?(?:데뷔 트랙 )?'(.+)' 발매",str(n.get('title','')))
+        if not m: continue
+        names=[x.strip() for x in m[1].split('&')]
+        if a['credit'] not in names: continue
+        by=[{'@id':base+r+'/#artist','@type':'MusicGroup','name':x['name']} for r,x in ARTISTS.items() if x['credit'] in names]
+        schema.setdefault('album' if m[2] else 'track',[]).append({'@type':'MusicAlbum' if m[2] else 'MusicRecording','name':m[3],'byArtist':by[0] if len(by)==1 else by,'url':base+'search/ko/news/'+str(n['id'])+'/',**({'albumReleaseType':'https://schema.org/EPRelease'} if m[2] else {})})
+    return schema
+def build_routes(index,output,base,news=()):
     """The same bilingual application at real 200-response paths; shared media once."""
     prefix=urlsplit(base).path.rstrip('/')
     def extract(m):
@@ -46,9 +74,17 @@ def build_routes(index,output,base):
         return prefix+'/assets/lk-restored/'+name
     slim=re.sub(r'data:(image|video)/(png|jpeg|webp|mp4);base64,([A-Za-z0-9+/=]+)',extract,index)
     (output/'index.html').write_text(slim)
-    labels={'artist':'ARTIST','artist/karacin':'Karacin Jr.','artist/nikejean':'Nike Jean','artist/semi':'Semi','notice':'NOTICE','news':'NEWS','journal':'JOURNAL','store':'STORE','game':'HIDDEN FREQUENCY','admin':'ADMIN'}
+    found=re.search(r'<script type="application/json" id="lk-route-meta">(.*?)</script>',index,re.S)
+    if not found: raise ValueError('index.html has no lk-route-meta block (page titles and descriptions). An older index.html may have been uploaded.')
+    meta=json.loads(found[1])
     for route in ROUTES:
-        page=slim.replace('<title>LOWKEY RECORDZ | 로우키레코즈</title>','<title>'+labels[route]+' | LOWKEY RECORDZ</title>')
+        title,desc=meta[route]['ko']['title'],meta[route]['ko']['description']
+        page=slim.replace('<title>LOWKEY RECORDZ | 로우키레코즈</title>','<title>'+E(title)+'</title>',1)
+        page=set_meta(page,'name','description',desc)
+        for attr,prefix_ in (('property','og:'),('name','twitter:')):
+            page=set_meta(page,attr,prefix_+'title',title);page=set_meta(page,attr,prefix_+'description',desc)
+        page=set_meta(page,'property','og:url',base+route+'/')
+        if route in ARTISTS: page=page.replace('</head>','<script type="application/ld+json">'+jd(artist_schema(route,page,news,base))+'</script>\n</head>',1)
         page=page.replace('<link rel="canonical" href="https://lowkeyrecordz.github.io/web/">','<link rel="canonical" href="'+base+route+'/">')
         if route=='admin':page=page.replace('name="robots" content="index,follow"','name="robots" content="noindex,nofollow"')
         dest=output/route/'index.html';dest.parent.mkdir(parents=True,exist_ok=True);dest.write_text(page)
@@ -93,7 +129,7 @@ def build(source, output, base):
         url=base+path;urls.append(url)
         alt=''.join('<link rel="alternate" hreflang="'+E(k)+'" href="'+E(base+v)+'">' for k,v in (alternates or {}).items())
         nav=''.join('<a href="'+E(base+v)+'" lang="'+k+'">'+('한국어' if k=='ko' else 'English')+'</a> ' for k,v in (alternates or {}).items() if k!='x-default')
-        out='<!doctype html><html lang="'+lang+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+E(title)+' | LOWKEY RECORDZ</title><meta name="description" content="'+E(description)+'"><link rel="canonical" href="'+E(url)+'">'+alt+'<meta property="og:title" content="'+E(title)+'"><meta property="og:description" content="'+E(description)+'"><meta property="og:url" content="'+E(url)+'"><meta property="og:type" content="'+('article' if schema and schema.get('@type')=='Article' else 'website')+'">'+('<meta property="og:image" content="'+E(image)+'">' if image else '')+'<link rel="stylesheet" href="'+base+'search/style.css">'+('<script type="application/ld+json">'+jd(schema)+'</script>' if schema else '')+'</head><body><header><a href="'+base+'">LOWKEY RECORDZ</a><nav>'+nav+'</nav></header><main>'+body+'</main><footer><a href="'+base+'search/">JOURNAL & NEWS</a> · © LOWKEY RECORDZ</footer></body></html>'
+        out='<!doctype html><html lang="'+lang+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+E(title)+' | LOWKEY RECORDZ</title><meta name="description" content="'+E(description)+'"><link rel="canonical" href="'+E(url)+'">'+alt+'<meta property="og:title" content="'+E(title)+'"><meta property="og:description" content="'+E(description)+'"><meta property="og:url" content="'+E(url)+'"><meta property="og:type" content="'+('article' if schema and schema.get('@type')=='Article' else 'website')+'">'+'<meta property="og:site_name" content="LOWKEY RECORDZ"><meta property="og:image" content="'+E(image or base+'og-image.png')+'"><meta name="twitter:card" content="summary_large_image">'+'<link rel="stylesheet" href="'+base+'search/style.css">'+('<script type="application/ld+json">'+jd(schema)+'</script>' if schema else '')+'</head><body><header><a href="'+base+'">LOWKEY RECORDZ</a><nav>'+nav+'</nav></header><main>'+body+'</main><footer><a href="'+base+'search/">JOURNAL & NEWS</a> · © LOWKEY RECORDZ</footer></body></html>'
         dest=output/path/'index.html';dest.parent.mkdir(parents=True,exist_ok=True);dest.write_text(out)
     entries={'ko':[],'en':[]}
     for kind,key in [('journal','journal'),('news','news'),('notice','notices')]:
@@ -141,14 +177,14 @@ def build(source, output, base):
         content='<h1>JOURNAL & NEWS</h1><p>'+('로우키 레코즈의 인터뷰, 음악 이야기와 활동 소식.' if lang=='ko' else 'Interviews, music stories and updates from LOWKEY RECORDZ.')+'</p>'
         for date,p,title,kind in sorted(entries[lang],reverse=True): content+='<section class="entry"><p class="muted">'+kind.upper()+' · '+E(date)+'</p><h2><a href="'+base+p+'">'+E(title)+'</a></h2></section>'
         content+='<p><a href="'+base+'search/'+lang+'/room/">'+('비밀의 방' if lang=='ko' else 'The Secret Room')+'</a></p>'
-        page(path,'LOWKEY JOURNAL & NEWS','LOWKEY RECORDZ interviews, music and news.',content,lang,{'ko':'search/','en':'search/en/','x-default':'search/'})
+        page(path,'LOWKEY JOURNAL & NEWS','로우키 레코즈의 인터뷰, 음악 이야기와 활동 소식.' if lang=='ko' else 'Interviews, music stories and updates from LOWKEY RECORDZ.',content,lang,{'ko':'search/','en':'search/en/','x-default':'search/'})
         title='비밀의 방' if lang=='ko' else 'The Secret Room'
         desc='카라신 주니어와 나이키 진의 음악 세계를 탐험하는 Windows XP 스타일의 웹아트. 바탕화면의 아이콘을 열고 게임과 숨겨진 이야기를 만나보세요.' if lang=='ko' else 'Explore the musical worlds of Karacin Jr. and Nike Jean in a Windows XP-inspired web artwork. Open desktop icons to discover games and hidden stories.'
         page('search/'+lang+'/room/',title,desc,'<h1>'+title+'</h1><p>'+desc+'</p><p><a class="button" href="'+base+'?lang='+lang+'#/game">'+('입장하기' if lang=='ko' else 'Enter the room')+'</a></p>',lang,{'ko':'search/ko/room/','en':'search/en/room/','x-default':'search/ko/room/'})
     ns='http://www.sitemaps.org/schemas/sitemap/0.9';ET.register_namespace('',ns);root=ET.Element('{'+ns+'}urlset')
     for url in [base]+[base+p+'/' for p in ROUTES if p!='admin']+urls: ET.SubElement(ET.SubElement(root,'{'+ns+'}url'),'{'+ns+'}loc').text=url
     ET.ElementTree(root).write(output/'sitemap.xml',encoding='utf-8',xml_declaration=True)
-    build_routes(index,output,base)
+    build_routes(index,output,base,data.get('news',[]))
     (output/'.nojekyll').touch()
     # robots.txt belongs to the origin root; /web/robots.txt would not govern this site.
     print('Built',len(urls),'search pages; sitemap:',base+'sitemap.xml')
