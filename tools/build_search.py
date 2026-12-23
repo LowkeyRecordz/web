@@ -41,12 +41,15 @@ ARTISTS={
  'artist/nikejean':{'name':'Nike Jean','alternateName':['나이키 진','Na0H','나오'],'genre':['Trap','R&B','Pop'],'credit':'나오'},
  'artist/semi':{'name':'Semi','alternateName':['세미'],'genre':['Alternative Pop'],'credit':'세미'},
 }
+# Release dates as listed on Melon (label rule). Only titles whose Melon date was checked go here;
+# news post dates can be other days (the 'agree' post is the M/V day, 2026-09-17).
+RELEASE_DATES={'agree':'2026-08-28'}
 def set_meta(page,attr,key,value):
     page,n=re.subn(r'(<meta '+attr+'="'+re.escape(key)+r'" content=")[^"]*(">)',lambda m:m[1]+E(value)+m[2],page,count=1)
     if n!=1: raise ValueError('Missing meta '+key)
     return page
 def artist_schema(route,page,news,base):
-    """MusicGroup with releases named in NEWS titles. Post dates are not always release dates, so they are left out."""
+    """MusicGroup with releases named in NEWS titles. Post dates are not always release dates, so only RELEASE_DATES are used."""
     a=ARTISTS[route];me=base+route+'/#artist';origin='{0.scheme}://{0.netloc}'.format(urlsplit(base))
     view=page.partition('id="view-'+route.replace('/','-')+'"')[2].partition('</section>')[0]
     schema={'@context':'https://schema.org','@type':'MusicGroup','@id':me,'name':a['name'],'alternateName':a['alternateName'],'url':base+route+'/','genre':a['genre']}
@@ -61,7 +64,7 @@ def artist_schema(route,page,news,base):
         names=[x.strip() for x in m[1].split('&')]
         if a['credit'] not in names: continue
         by=[{'@id':base+r+'/#artist','@type':'MusicGroup','name':x['name']} for r,x in ARTISTS.items() if x['credit'] in names]
-        schema.setdefault('album' if m[2] else 'track',[]).append({'@type':'MusicAlbum' if m[2] else 'MusicRecording','name':m[3],'byArtist':by[0] if len(by)==1 else by,'url':base+'search/ko/news/'+str(n['id'])+'/',**({'albumReleaseType':'https://schema.org/EPRelease'} if m[2] else {})})
+        schema.setdefault('album' if m[2] else 'track',[]).append({'@type':'MusicAlbum' if m[2] else 'MusicRecording','name':m[3],'byArtist':by[0] if len(by)==1 else by,'url':base+'search/ko/news/'+str(n['id'])+'/',**({'datePublished':RELEASE_DATES[m[3]]} if m[3] in RELEASE_DATES else {}),**({'albumReleaseType':'https://schema.org/EPRelease'} if m[2] else {})})
     return schema
 def build_routes(index,output,base,news=()):
     """The same bilingual application at real 200-response paths; shared media once."""
