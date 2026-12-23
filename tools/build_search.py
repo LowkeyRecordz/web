@@ -43,7 +43,14 @@ ARTISTS={
 }
 # Release dates as listed on Melon (label rule). Only titles whose Melon date was checked go here;
 # news post dates can be other days (the 'agree' post is the M/V day, 2026-09-17).
-RELEASE_DATES={'agree':'2026-08-28'}
+RELEASE_DATES={
+ 'Pink Parad0x':'2022-03-18','ALL Night Long':'2022-05-24','텅':'2023-01-02','Mang Cut (feat. Na0H)':'2023-02-22',
+ 'OLATA (feat. kimmy)':'2023-05-18','South Side':'2023-06-01','Welcome To My House (feat. kimmy)':'2023-11-16',
+ 'NONSTOP (feat. Weedie Mane)':'2025-01-07','agree':'2026-08-28',
+ 'Touch Tells Everything (feat. Dinosoul)':'2022-03-25','CAFFEINE (feat. Aquadice, Karacin jr.)':'2022-08-09',
+ 'gener1c (feat. TAKUWA)':'2023-02-06','Dominating!':'2023-05-11',  # Melon title: 전장의 지배자!
+ 'Dreamed of You':'2026-01-11',
+}  # all checked on Melon 2026-12-24
 def set_meta(page,attr,key,value):
     page,n=re.subn(r'(<meta '+attr+'="'+re.escape(key)+r'" content=")[^"]*(">)',lambda m:m[1]+E(value)+m[2],page,count=1)
     if n!=1: raise ValueError('Missing meta '+key)
